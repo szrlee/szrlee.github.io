@@ -1062,6 +1062,16 @@ body.dark .mjx-sig { color: #8FB4FF; }
   color: var(--hp-muted);
 }
 
+// Fine print inside a post: attribution, scope, what a numerical check found.
+.article-style .post-note {
+  margin: 0 0 1.1rem;
+  padding-left: 0.75rem;
+  border-left: 2px solid var(--hp-rule);
+  font-size: 0.85rem;
+  color: var(--hp-muted);
+  p:last-child { margin-bottom: 0; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .stepfig.js .stepfig-frame, .stepfig.js [data-step] { transition: none; }
 }

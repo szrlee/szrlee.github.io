@@ -1,0 +1,153 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Passes needed to verify 6 draft tokens exactly</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Source+Serif+4:ital,wght@0,400;1,400&display=swap">
+<style>
+:root{--bg:#F0EDE4;--surface:#FAF8F3;--ink:#161A22;--muted:#666C78;--rule:#C9C2B2;--hop:#C2410C;--hop-soft:#F6D9C2;--solve:#008A78;--solve-soft:#CDEBE6;--s1:#257DE0;--s2:#F47230;--s3:#00B894;
+--font-head:"IBM Plex Sans",Arial,sans-serif;--font-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;--font-math:"Source Serif 4",Georgia,serif}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+html,body{margin:0;padding:0;background:transparent;color:var(--ink);font-family:var(--font-head);font-size:16px;line-height:1.5}
+#wrap{display:flow-root;padding:2px 2px 4px}
+button:focus-visible,input:focus-visible{outline:2px solid var(--hop);outline-offset:3px}
+strong{font-weight:600}
+var{font-family:var(--font-math);font-style:italic}
+.mth{font-family:var(--font-math);font-size:1.06em;white-space:nowrap}
+.ss{display:inline-flex;flex-direction:column;vertical-align:.5em;font-size:.7em;line-height:.9;margin:0 1px 0 .5px}
+.fig>header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:20px 18px}
+.panel{min-width:0}
+.panel h4{font-weight:600;font-size:.9rem;line-height:1.4;margin:0 0 6px}
+@media (min-width:620px){.figl .panel h4,.figw .panel h4{min-height:2.8em}}
+.panel svg,.hop-svg svg,.coarse-svg svg,.draft-svg svg{width:100%;height:auto;display:block}
+.count{font-size:12.5px;color:var(--muted);margin-top:6px;font-variant-numeric:tabular-nums}
+.count b{font-family:var(--font-mono);color:var(--ink);font-weight:500}
+button.ctl,.seg button{font-family:var(--font-head);font-weight:500;font-size:13px;color:var(--ink);background:var(--bg);border:1px solid var(--rule);border-radius:4px;padding:6px 12px;cursor:pointer}
+button.ctl:hover,.seg button:hover{border-color:var(--ink)}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.presets{display:flex;gap:10px 18px;flex-wrap:wrap;margin-bottom:12px}
+.legend{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin-top:10px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:5px;vertical-align:-1px;border:1px solid var(--rule)}
+.legend i.exact{background:var(--solve);border-color:var(--solve)}
+.legend i.heat{border-color:var(--hop);background:linear-gradient(90deg,var(--hop-soft),var(--hop));width:26px}
+.legend i.drop{border-color:var(--hop);background:repeating-linear-gradient(135deg,var(--hop) 0 3px,var(--hop-soft) 3px 6px)}
+.legend i.guess{background:var(--hop-soft);border-color:var(--hop)}
+.legend i.approx{background:color-mix(in srgb,var(--hop) 45%,var(--surface));border-color:var(--hop)}
+.readout{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px 18px;margin-top:12px;font-size:13px;color:var(--muted)}
+.readout b{display:block;font-family:var(--font-mono);font-weight:500;font-size:1.15rem;color:var(--ink);font-variant-numeric:tabular-nums}
+.readout.txt b{font-family:var(--font-head);font-size:.95rem;line-height:1.5;margin-top:2px}
+.sliders{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px 22px;margin-bottom:12px}
+.sliders.one{margin:14px 0 0;max-width:340px}
+.sliders label{display:grid;gap:2px;font-size:13px;color:var(--muted)}
+.sliders output{font-family:var(--font-mono);color:var(--ink);font-variant-numeric:tabular-nums}
+input[type="range"]{width:100%;accent-color:var(--hop)}
+svg text{font-family:var(--font-mono);font-size:11px;fill:var(--muted)}
+svg text.lbl{fill:var(--ink)}
+.wp polyline,.wp line,.wp path{stroke:currentColor;stroke-width:1.5;fill:none;stroke-linejoin:round}
+.wp polygon{fill:currentColor}
+.sq{position:relative;aspect-ratio:1;border:1px solid var(--rule);background:var(--bg);border-radius:2px;overflow:hidden;transition:background .3s,border-color .3s}
+.sq.err{border-color:var(--hop);background:var(--surface)}
+.sq.err::after{content:"";position:absolute;inset:0;background:var(--hop);opacity:var(--e,.5)}
+.sq.exact{border-color:var(--solve);background:var(--solve)}
+.l-node{fill:var(--surface);stroke:var(--ink);stroke-width:1.4;transition:fill .25s}
+.l-node.on{fill:var(--hop-soft)}
+.l-att{color:var(--muted)}
+.l-att polyline{stroke-width:1.1}
+.l-fb{color:var(--hop)}
+.l-fb polyline{stroke-width:2.4}
+.l-fb.skip path{stroke-width:1.3;stroke-dasharray:4 3}
+@media (prefers-reduced-motion: reduce){*{transition:none !important}}
+
+.ver{display:grid;grid-template-columns:3.9em repeat(6,minmax(0,1fr));gap:3px;max-width:250px;align-items:center}
+.ver .rl{font-family:var(--font-mono);font-size:10.5px;color:var(--muted);white-space:nowrap}
+</style></head><body><main id="wrap">
+<div class="fig figv">
+<header><button class="ctl play" type="button">▶ Play</button></header>
+<div class="panels">
+<div class="panel" data-k="std"><h4>(a) Standard transformer</h4><div class="ver"></div><div class="count">Passes run: <b class="v-p">–</b> · confirmed exactly: <b class="v-n">–</b> / 6</div></div><div class="panel" data-k="fb"><h4>(b) FBT, MoLT-KV: one hop per token</h4><div class="ver"></div><div class="count">Passes run: <b class="v-p">–</b> · confirmed exactly: <b class="v-n">–</b> / 6</div></div><div class="panel" data-k="blk"><h4>(c) Coarsened recurrence: the whole draft in one block</h4><div class="ver"></div><div class="count">Passes run: <b class="v-p">–</b> · confirmed exactly: <b class="v-n">–</b> / 6</div></div>
+</div>
+<div class="legend"><span><i class="exact"></i>exact</span><span><i class="approx"></i>approximate: the state it used is not exact yet</span><span><i></i>not computed</span></div>
+</div>
+</main>
+<script>
+var reduce=!!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+var root=document;
+function head(xe,ye,dx,dy){
+  var l=Math.sqrt(dx*dx+dy*dy)||1,ux=dx/l,uy=dy/l,s=7,w=3.4,bx=xe-ux*s,by=ye-uy*s;
+  return '<polygon points="'+xe+','+ye+' '+(bx-uy*w)+','+(by+ux*w)+' '+(bx+uy*w)+','+(by-ux*w)+'"/>';
+}
+// A polyline with an arrowhead on its last segment.
+function pl(pts,cls,s,noHead,l){
+  var a=pts[pts.length-2],b=pts[pts.length-1],dx=b[0]-a[0],dy=b[1]-a[1],L=Math.sqrt(dx*dx+dy*dy)||1;
+  var e=noHead?b:[b[0]-dx/L*5,b[1]-dy/L*5],p=[],i;
+  for(i=0;i<pts.length-1;i++)p.push((+pts[i][0]).toFixed(1)+','+(+pts[i][1]).toFixed(1));
+  p.push((+e[0]).toFixed(1)+','+(+e[1]).toFixed(1));
+  return '<g class="wp '+cls+'"'+(s!=null?' data-s="'+s+'"':'')+(l!=null?' data-l="'+l+'"':'')+'><polyline points="'+p.join(' ')+'"/>'+(noHead?'':head(b[0],b[1],dx,dy))+'</g>';
+}
+function sub(b,x){return b+'<tspan dy="3" font-size="8.5">'+x+'</tspan>'}
+function each(list,fn){for(var i=0;i<list.length;i++)fn(list[i],i)}
+function fmt(v){return v===0?'0':v>=100?v.toFixed(0):v>=10?v.toFixed(1):v>=0.1?v.toFixed(2):v>=0.001?v.toFixed(3):v.toExponential(0)}
+// A figure plays once when it scrolls into view, and again from its button.
+var io=null,pending=[];
+if(!reduce&&'IntersectionObserver' in window){
+  io=new IntersectionObserver(function(es){
+    each(es,function(e){
+      if(!e.isIntersecting)return;
+      for(var i=0;i<pending.length;i++)if(pending[i].el===e.target){pending[i].fn();pending.splice(i,1);io.unobserve(e.target);break}
+    });
+  },{threshold:0.45});
+}
+function player(fig,draw,last,ms){
+  var btn=fig.querySelector('.play'),timer=null;
+  function play(){
+    if(timer){clearInterval(timer);timer=null}
+    if(reduce){draw(last);return}
+    var k=0;draw(0);btn.textContent='Replay';
+    timer=setInterval(function(){k++;draw(k);if(k>=last){clearInterval(timer);timer=null}},ms);
+  }
+  btn.addEventListener('click',play);
+  if(io){pending.push({el:fig,fn:play});io.observe(fig)}
+}
+// Figures made of panels: each panel plays when it comes into view, and the button replays all of them.
+function panelPlayer(fig,panels,drawPanel,last,ms){
+  var btn=fig.querySelector('.play');
+  function run(list){
+    if(reduce){each(list,function(p){drawPanel(p,last)});return}
+    btn.textContent='Replay';
+    each(list,function(p){
+      if(p._timer)clearInterval(p._timer);
+      var k=0;drawPanel(p,0);
+      p._timer=setInterval(function(){k++;drawPanel(p,k);if(k>=last){clearInterval(p._timer);p._timer=null}},ms);
+    });
+  }
+  btn.addEventListener('click',function(){run(panels)});
+  if(io)each(panels,function(p){pending.push({el:p,fn:function(){run([p])}});io.observe(p)});
+}
+function post(){parent.postMessage({livefig:"loop-verify",h:document.getElementById('wrap').offsetHeight},'*')}
+window.addEventListener('resize',post);window.addEventListener('load',post);
+if('ResizeObserver' in window){new ResizeObserver(post).observe(document.getElementById('wrap'))}
+if(document.fonts&&document.fonts.ready){document.fonts.ready.then(post)}
+
+(function(){
+  var fig=root.querySelector('.figv'),panels=fig.querySelectorAll('.panel'),M=6;
+  each(panels,function(p){
+    var rows=p.getAttribute('data-k')==='fb'?M:1,h='',r,c;
+    for(r=1;r<=rows;r++){h+='<span class="rl">pass '+r+'</span>';for(c=0;c<M;c++)h+='<span class="sq" data-r="'+r+'" data-c="'+c+'"></span>'}
+    p.querySelector('.ver').innerHTML=h;
+  });
+  function drawPanel(p,k){
+    var fb=p.getAttribute('data-k')==='fb',passes=Math.min(k,fb?M:1);
+    each(p.querySelectorAll('.sq'),function(el){
+      var r=+el.getAttribute('data-r'),c=+el.getAttribute('data-c');
+      if(r>passes){el.className='sq';return}
+      if(!fb||c<r)el.className='sq exact';
+      else{el.className='sq err';el.style.setProperty('--e','.45')}
+    });
+    p.querySelector('.v-p').textContent=passes;
+    p.querySelector('.v-n').textContent=fb?passes:(passes?M:0);
+  }
+  each(panels,function(p){drawPanel(p,M)});
+  panelPlayer(fig,panels,drawPanel,M,520);
+})();
+</script>
+</body></html>

@@ -1,0 +1,205 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Two ways to read within the same class</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Source+Serif+4:ital,wght@0,400;1,400&display=swap">
+<style>
+:root{--bg:#F0EDE4;--surface:#FAF8F3;--ink:#161A22;--muted:#666C78;--rule:#C9C2B2;--hop:#C2410C;--hop-soft:#F6D9C2;--solve:#008A78;--solve-soft:#CDEBE6;--s1:#257DE0;--s2:#F47230;--s3:#00B894;
+--font-head:"IBM Plex Sans",Arial,sans-serif;--font-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;--font-math:"Source Serif 4",Georgia,serif}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+html,body{margin:0;padding:0;background:transparent;color:var(--ink);font-family:var(--font-head);font-size:16px;line-height:1.5}
+#wrap{display:flow-root;padding:2px 2px 4px}
+button:focus-visible,input:focus-visible{outline:2px solid var(--hop);outline-offset:3px}
+strong{font-weight:600}
+var{font-family:var(--font-math);font-style:italic}
+.mth{font-family:var(--font-math);font-size:1.06em;white-space:nowrap}
+.ss{display:inline-flex;flex-direction:column;vertical-align:.5em;font-size:.7em;line-height:.9;margin:0 1px 0 .5px}
+.fig>header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:20px 18px}
+.panel{min-width:0}
+.panel h4{font-weight:600;font-size:.9rem;line-height:1.4;margin:0 0 6px}
+@media (min-width:620px){.figl .panel h4,.figw .panel h4{min-height:2.8em}}
+.panel svg,.hop-svg svg,.coarse-svg svg,.draft-svg svg{width:100%;height:auto;display:block}
+.count{font-size:12.5px;color:var(--muted);margin-top:6px;font-variant-numeric:tabular-nums}
+.count b{font-family:var(--font-mono);color:var(--ink);font-weight:500}
+button.ctl,.seg button{font-family:var(--font-head);font-weight:500;font-size:13px;color:var(--ink);background:var(--bg);border:1px solid var(--rule);border-radius:4px;padding:6px 12px;cursor:pointer}
+button.ctl:hover,.seg button:hover{border-color:var(--ink)}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.presets{display:flex;gap:10px 18px;flex-wrap:wrap;margin-bottom:12px}
+.legend{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin-top:10px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:5px;vertical-align:-1px;border:1px solid var(--rule)}
+.legend i.exact{background:var(--solve);border-color:var(--solve)}
+.legend i.heat{border-color:var(--hop);background:linear-gradient(90deg,var(--hop-soft),var(--hop));width:26px}
+.legend i.drop{border-color:var(--hop);background:repeating-linear-gradient(135deg,var(--hop) 0 3px,var(--hop-soft) 3px 6px)}
+.legend i.guess{background:var(--hop-soft);border-color:var(--hop)}
+.legend i.approx{background:color-mix(in srgb,var(--hop) 45%,var(--surface));border-color:var(--hop)}
+.readout{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px 18px;margin-top:12px;font-size:13px;color:var(--muted)}
+.readout b{display:block;font-family:var(--font-mono);font-weight:500;font-size:1.15rem;color:var(--ink);font-variant-numeric:tabular-nums}
+.readout.txt b{font-family:var(--font-head);font-size:.95rem;line-height:1.5;margin-top:2px}
+.sliders{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px 22px;margin-bottom:12px}
+.sliders.one{margin:14px 0 0;max-width:340px}
+.sliders label{display:grid;gap:2px;font-size:13px;color:var(--muted)}
+.sliders output{font-family:var(--font-mono);color:var(--ink);font-variant-numeric:tabular-nums}
+input[type="range"]{width:100%;accent-color:var(--hop)}
+svg text{font-family:var(--font-mono);font-size:11px;fill:var(--muted)}
+svg text.lbl{fill:var(--ink)}
+.wp polyline,.wp line,.wp path{stroke:currentColor;stroke-width:1.5;fill:none;stroke-linejoin:round}
+.wp polygon{fill:currentColor}
+.sq{position:relative;aspect-ratio:1;border:1px solid var(--rule);background:var(--bg);border-radius:2px;overflow:hidden;transition:background .3s,border-color .3s}
+.sq.err{border-color:var(--hop);background:var(--surface)}
+.sq.err::after{content:"";position:absolute;inset:0;background:var(--hop);opacity:var(--e,.5)}
+.sq.exact{border-color:var(--solve);background:var(--solve)}
+.l-node{fill:var(--surface);stroke:var(--ink);stroke-width:1.4;transition:fill .25s}
+.l-node.on{fill:var(--hop-soft)}
+.l-att{color:var(--muted)}
+.l-att polyline{stroke-width:1.1}
+.l-fb{color:var(--hop)}
+.l-fb polyline{stroke-width:2.4}
+.l-fb.skip path{stroke-width:1.3;stroke-dasharray:4 3}
+@media (prefers-reduced-motion: reduce){*{transition:none !important}}
+
+svg text.kv{font-size:9.5px}
+.wp,.w-gate,.w-membar.own{transition:opacity .3s}
+.w-cell{fill:var(--bg);stroke:var(--rule)}
+.w-cell.nc{stroke:var(--ink);transition:fill .25s}
+.w-cell.nc.on{fill:var(--hop-soft)}
+.w-att{color:var(--ink);opacity:.16}
+.w-att.on{opacity:1}
+.w-tok{color:var(--muted);opacity:.2}
+.w-tok polyline{stroke-dasharray:3 3}
+.w-tok.on{opacity:1}
+.w-disc{color:var(--muted)}
+.w-state{color:var(--hop);opacity:.16}
+.w-state polyline{stroke-width:3}
+.w-state.on{opacity:1}
+.w-gate{opacity:.16}
+.w-gate.on{opacity:1}
+.w-gate circle{fill:var(--surface);stroke:var(--hop);stroke-width:1.5}
+.w-gate text{fill:var(--hop);font-size:12px}
+.w-mem{color:var(--solve);opacity:.16}
+.w-mem polyline{stroke-width:2}
+.w-mem.on{opacity:1}
+.w-membar{fill:var(--solve-soft);stroke:var(--solve)}
+.w-membar.own{stroke-dasharray:4 3;opacity:.16}
+.w-membar.own.on{opacity:1}
+</style></head><body><main id="wrap">
+<div class="fig figw">
+<header><button class="ctl play" type="button">▶ Play</button></header>
+<div class="panels">
+<div class="panel" data-m="std"><h4>Standard transformer: only a token returns</h4><div class="wire"></div><div class="count">New token traverses the stack <b class="trav">–</b>× · prefix caches <var>L</var> layers of KV</div></div><div class="panel" data-m="fbt"><h4>FBT: previous top state → input</h4><div class="wire"></div><div class="count">New token traverses the stack <b class="trav">–</b>× · prefix caches <var>L</var> layers of KV (unchanged)</div></div><div class="panel" data-m="molt"><h4>MoLT-KV: earlier final outputs → every layer</h4><div class="wire"></div><div class="count">New token traverses the stack <b class="trav">–</b>× · prefix caches <var>L</var> layers of memory KV (1× total)</div></div>
+</div>
+</div>
+</main>
+<script>
+var reduce=!!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+var root=document;
+function head(xe,ye,dx,dy){
+  var l=Math.sqrt(dx*dx+dy*dy)||1,ux=dx/l,uy=dy/l,s=7,w=3.4,bx=xe-ux*s,by=ye-uy*s;
+  return '<polygon points="'+xe+','+ye+' '+(bx-uy*w)+','+(by+ux*w)+' '+(bx+uy*w)+','+(by-ux*w)+'"/>';
+}
+// A polyline with an arrowhead on its last segment.
+function pl(pts,cls,s,noHead,l){
+  var a=pts[pts.length-2],b=pts[pts.length-1],dx=b[0]-a[0],dy=b[1]-a[1],L=Math.sqrt(dx*dx+dy*dy)||1;
+  var e=noHead?b:[b[0]-dx/L*5,b[1]-dy/L*5],p=[],i;
+  for(i=0;i<pts.length-1;i++)p.push((+pts[i][0]).toFixed(1)+','+(+pts[i][1]).toFixed(1));
+  p.push((+e[0]).toFixed(1)+','+(+e[1]).toFixed(1));
+  return '<g class="wp '+cls+'"'+(s!=null?' data-s="'+s+'"':'')+(l!=null?' data-l="'+l+'"':'')+'><polyline points="'+p.join(' ')+'"/>'+(noHead?'':head(b[0],b[1],dx,dy))+'</g>';
+}
+function sub(b,x){return b+'<tspan dy="3" font-size="8.5">'+x+'</tspan>'}
+function each(list,fn){for(var i=0;i<list.length;i++)fn(list[i],i)}
+function fmt(v){return v===0?'0':v>=100?v.toFixed(0):v>=10?v.toFixed(1):v>=0.1?v.toFixed(2):v>=0.001?v.toFixed(3):v.toExponential(0)}
+// A figure plays once when it scrolls into view, and again from its button.
+var io=null,pending=[];
+if(!reduce&&'IntersectionObserver' in window){
+  io=new IntersectionObserver(function(es){
+    each(es,function(e){
+      if(!e.isIntersecting)return;
+      for(var i=0;i<pending.length;i++)if(pending[i].el===e.target){pending[i].fn();pending.splice(i,1);io.unobserve(e.target);break}
+    });
+  },{threshold:0.45});
+}
+function player(fig,draw,last,ms){
+  var btn=fig.querySelector('.play'),timer=null;
+  function play(){
+    if(timer){clearInterval(timer);timer=null}
+    if(reduce){draw(last);return}
+    var k=0;draw(0);btn.textContent='Replay';
+    timer=setInterval(function(){k++;draw(k);if(k>=last){clearInterval(timer);timer=null}},ms);
+  }
+  btn.addEventListener('click',play);
+  if(io){pending.push({el:fig,fn:play});io.observe(fig)}
+}
+// Figures made of panels: each panel plays when it comes into view, and the button replays all of them.
+function panelPlayer(fig,panels,drawPanel,last,ms){
+  var btn=fig.querySelector('.play');
+  function run(list){
+    if(reduce){each(list,function(p){drawPanel(p,last)});return}
+    btn.textContent='Replay';
+    each(list,function(p){
+      if(p._timer)clearInterval(p._timer);
+      var k=0;drawPanel(p,0);
+      p._timer=setInterval(function(){k++;drawPanel(p,k);if(k>=last){clearInterval(p._timer);p._timer=null}},ms);
+    });
+  }
+  btn.addEventListener('click',function(){run(panels)});
+  if(io)each(panels,function(p){pending.push({el:p,fn:function(){run([p])}});io.observe(p)});
+}
+function post(){parent.postMessage({livefig:"loop-read",h:document.getElementById('wrap').offsetHeight},'*')}
+window.addEventListener('resize',post);window.addEventListener('load',post);
+if('ResizeObserver' in window){new ResizeObserver(post).observe(document.getElementById('wrap'))}
+if(document.fonts&&document.fonts.ready){document.fonts.ready.then(post)}
+
+(function(){
+  var ARIA={std:'Standard transformer: the new token traverses the stack once and reads prefix KV at each layer; only the sampled token returns to the bottom and the top state is discarded',
+    molt:'MoLT-KV: final outputs of earlier positions go into memory, every layer of the new token reads memory, one traversal',
+    fbt:'Full-bandwidth: the previous position\'s top state is gated with the sampled token and enters the bottom of the new token, one traversal'};
+  var TOTAL={std:5,fbt:5,molt:6};
+  function wire(m){
+    var cx=[66,166,266],i,l;
+    function yT(q){return 188-(q-1)*32}
+    function yc(q){return yT(q)+12}
+    var s='<svg viewBox="0 0 348 264" role="img" aria-label="'+ARIA[m]+'">';
+    for(i=0;i<3;i++)for(l=1;l<=4;l++){
+      s+='<rect class="w-cell'+(i===2?' nc':'')+'" x="'+(cx[i]-30)+'" y="'+yT(l)+'" width="60" height="24" rx="3"'+(i===2?' data-l="'+l+'"':'')+'/>';
+      if(i<2&&m!=='molt')s+='<text class="kv" x="'+cx[i]+'" y="'+(yc(l)+3.5)+'" text-anchor="middle">KV</text>';
+    }
+    s+='<text x="6" y="'+(yc(1)+4)+'">ℓ=1</text><text x="6" y="'+(yc(4)+4)+'">ℓ=L</text>';
+    s+='<text x="66" y="260" text-anchor="middle">t−2</text><text x="166" y="260" text-anchor="middle">t−1</text><text class="lbl" x="266" y="260" text-anchor="middle">t (new)</text>';
+    // The sampled token: every model has it.
+    var y0=m==='molt'?44:92;
+    if(m==='fbt')s+=pl([[174,y0],[174,26],[334,26],[334,246],[266,246],[266,238]],'w-tok',1,true);
+    else s+=pl([[174,y0],[174,26],[334,26],[334,246],[266,246],[266,214]],'w-tok',1);
+    s+='<text x="254" y="20" text-anchor="middle">sampled token</text>';
+    if(m!=='molt')for(l=1;l<=4;l++)s+=pl([[198,yc(l)],[234,yc(l)]],'w-att',null,false,l);
+    if(m==='std'){
+      s+='<g class="wp w-disc"><polyline points="150,92 150,76"/></g><text x="150" y="71" text-anchor="middle">✕</text><text x="140" y="71" text-anchor="end">h discarded</text>';
+    }
+    if(m==='molt'){
+      s+='<rect class="w-membar" x="36" y="44" width="160" height="18" rx="3"/><text class="lbl" x="116" y="57" text-anchor="middle">memory KV (j &lt; t)</text>';
+      s+=pl([[66,92],[66,63]],'w-mem',1)+pl([[166,92],[166,63]],'w-mem',1);
+      s+=pl([[196,53],[216,53],[216,200]],'w-mem',1,true);
+      for(l=1;l<=4;l++)s+=pl([[216,yc(l)],[234,yc(l)]],'w-mem',null,false,l);
+      s+='<rect class="w-membar own" data-s="6" x="236" y="44" width="60" height="18" rx="3"/>'+pl([[266,92],[266,63]],'w-mem',6);
+    }
+    if(m==='fbt'){
+      s+=pl([[188,92],[188,40],[320,40],[320,228],[276,228]],'w-state',1);
+      s+='<g class="wp w-state" data-s="1"><polyline points="266,219 266,213"/></g>';
+      s+='<g class="w-gate" data-s="1"><circle cx="266" cy="228" r="9"/><text x="266" y="232" text-anchor="middle">⊗</text></g>';
+      s+='<text class="lbl" x="254" y="57" text-anchor="middle">top state · D-dim</text>';
+    }
+    return s+'</svg>';
+  }
+  function wireSet(panel,m,k){
+    var lay=Math.max(0,Math.min(4,k-1));
+    each(panel.querySelectorAll('[data-s]'),function(el){el.classList.toggle('on',+el.getAttribute('data-s')<=k)});
+    each(panel.querySelectorAll('[data-l]'),function(el){el.classList.toggle('on',+el.getAttribute('data-l')<=lay)});
+    panel.querySelector('.trav').textContent=k>=2?1:0;
+  }
+  var fig=root.querySelector('.figw'),panels=fig.querySelectorAll('.panel');
+  each(panels,function(p){p.querySelector('.wire').innerHTML=wire(p.getAttribute('data-m'))});
+  function drawPanel(p,k){var m=p.getAttribute('data-m');wireSet(p,m,Math.min(k,TOTAL[m]))}
+  each(panels,function(p){drawPanel(p,6)});
+  panelPlayer(fig,panels,drawPanel,6,360);
+})();
+</script>
+</body></html>

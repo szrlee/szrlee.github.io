@@ -1,0 +1,19 @@
+import json, collections, statistics as st
+rows = [json.loads(l) for l in open('runs.jsonl')]
+g = collections.defaultdict(list)
+for r in rows: g[(r['name'], r['steps'])].append(r)
+out = {}
+def ms(v): return (round(st.mean(v), 3), round(st.pstdev(v) if len(v) > 1 else 0.0, 3))
+order = [('exactB1',1000),('exactB2',1000),('exactB4',1000),('exactB8',1000),('exactB16',1000),('exactB16',16000),('jac2det',1000),('jac2',1000),('jac2mix',1000),('jac3',1000)]
+print('%-10s %6s %2s | %-14s %-14s | %-14s | by-position decode accuracy (mean over seeds)' % ('config','steps','n','decode last','decode mean','train-style last'))
+for k in order:
+    rs = g[k]
+    last = ms([r['acc_decode_last'] for r in rs]); mean = ms([r['acc_decode_mean'] for r in rs])
+    tl = ms([r['acc_trainstyle_by_pos'][-1] for r in rs])
+    bypos = [round(st.mean(r['acc_decode_by_pos'][i] for r in rs), 2) for i in range(16)]
+    tpos = [round(st.mean(r['acc_trainstyle_by_pos'][i] for r in rs), 2) for i in range(16)]
+    out['%s@%d' % k] = {'seeds': len(rs), 'decode_last': last, 'decode_mean': mean, 'trainstyle_last': tl, 'decode_by_pos': bypos, 'trainstyle_by_pos': tpos,
+                        'wall_s': round(st.mean(r['wall_s'] for r in rs), 1), 'three_pass_steps': [r.get('three_pass_steps', 0) for r in rs]}
+    print('%-10s %6d %2d | %.3f ± %.3f  %.3f ± %.3f  | %.3f ± %.3f  | %s' % (k[0], k[1], len(rs), *last, *mean, *tl, bypos))
+    if k[0].startswith('jac'): print('%-22s train-style by position: %s' % ('', tpos))
+json.dump(out, open('summary.json', 'w'), indent=1)

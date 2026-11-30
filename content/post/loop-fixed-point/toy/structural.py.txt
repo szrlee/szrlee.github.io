@@ -1,0 +1,194 @@
+"""Part A: numerical checks of the structural claims (float64, random weights, no training).
+Every check prints the number that the blog's claim predicts next to the number measured."""
+import json, sys
+import jax
+jax.config.update('jax_enable_x64', True)
+import jax.numpy as jnp
+import numpy as np
+from jax.flatten_util import ravel_pytree
+from model import init_params, one_pass, src_from_cut, sweep, solve
+
+V, D, L, NPOS = 8, 16, 2, 32
+TOL = 1e-11
+out = {}
+
+
+def greedy_decode(p, prompt, n_total, starts):
+    """Token-by-token greedy decoding under a fixed cut (exact states at every step)."""
+    x = list(prompt)
+    src_full = src_from_cut(n_total, starts)
+    while len(x) < n_total:
+        n = len(x)
+        nb = 1 + sum(1 for s in starts if 0 < s < n)
+        _, lg = solve(p, jnp.array(x), jnp.array(src_full[:n]), nb)
+        x.append(int(jnp.argmax(lg[-1])))
+    return x
+
+
+def run(seed):
+    key = jax.random.PRNGKey(seed)
+    p = init_params(key, V, D, L, NPOS, V, scale=1.0)
+    rng = np.random.default_rng(seed)
+    n = 12
+    prompt = rng.integers(0, V, 4).tolist()
+    res = {}
+
+    # ---------- B = 1 (FBT-style): fixed point by forward substitution ----------
+    starts1 = list(range(n))
+    src1 = jnp.array(src_from_cut(n, starts1))
+    x = jnp.array(greedy_decode(p, prompt, n, starts1))
+    zstar, lgstar = solve(p, x, src1, n)
+    # the fixed point really is a fixed point, and more sweeps change nothing
+    z_more, _ = solve(p, x, src1, n + 3)
+    res['fixed_point_residual'] = float(jnp.abs(z_more - zstar).max())
+
+    # E1: Jacobi staircase from a generic (zero) initial state
+    z = jnp.zeros_like(zstar); stair = []; zprev = z
+    for s in range(1, n + 1):
+        z, lg = sweep(p, x, z, src1)
+        err = jnp.abs(z - zstar).max(-1)
+        exact = int((err < TOL).sum())
+        unchanged = int((jnp.abs(z - zprev).max(-1) == 0).sum())      # "prefix did not change" certificate
+        argmax_ok = int((jnp.argmax(lg, -1) == jnp.argmax(lgstar, -1)).sum())
+        stair.append({'sweep': s, 'exact_positions': exact, 'unchanged_positions': unchanged, 'argmax_matches': argmax_ok,
+                      'max_err_rest': float(err.max())})
+        zprev = z
+    res['staircase'] = stair
+
+    # E2: Jacobian at the fixed point: strictly lower-triangular, nilpotent, finite Neumann series
+    flat = lambda zz: zz.reshape(-1)
+    Phi = lambda zf: sweep(p, x, zf.reshape(n, D), src1)[0].reshape(-1)
+    J = jax.jacfwd(Phi)(flat(zstar))
+    Jb = np.abs(np.array(J)).reshape(n, D, n, D).max((1, 3))            # block max-abs
+    res['J_upper_incl_diag_max'] = float(np.triu(Jb).max())
+    res['J_lower_min_block'] = float(Jb[np.tril_indices(n, -1)].min())
+    Jn = np.array(J); pw = np.eye(n * D); norms = []; S = np.zeros_like(Jn)
+    for k in range(n + 1):
+        norms.append(float(np.linalg.norm(pw, 2))); S += pw if k < n else 0; pw = pw @ Jn
+    res['J_power_norms'] = norms                                          # index k = ||J^k||_2 ; k = n must be 0
+    res['neumann_vs_inverse_maxdiff'] = float(np.abs(np.linalg.inv(np.eye(n * D) - Jn) - S).max())
+
+    # E3: gradient = direct + sum_k g_k ;  K unrolled passes keep g_0..g_K
+    theta, unravel = ravel_pytree(p)
+    tgt = int(x[-1])
+    def loss_from(zf, th):
+        pp = unravel(th); lg = zf.reshape(n, D) @ pp['out']
+        return -jax.nn.log_softmax(lg[-1])[tgt]
+    G = lambda zf, th: sweep(unravel(th), x, zf.reshape(n, D), src1)[0].reshape(-1)
+    def exact_loss(th):
+        zz, _ = solve(unravel(th), x, src1, n)
+        return loss_from(zz.reshape(-1), th)
+    g_exact = jax.grad(exact_loss)(theta)
+    zf = flat(zstar)
+    u = jax.grad(loss_from, 0)(zf, theta); direct = jax.grad(loss_from, 1)(zf, theta)
+    gs = []; v = u; a = []
+    for k in range(n):
+        _, vjp = jax.vjp(G, zf, theta); vz, vth = vjp(v)
+        gs.append(vth); a.append(float(jnp.linalg.norm(v) / jnp.linalg.norm(u))); v = vz
+    res['a_k'] = a
+    res['g_k_norms'] = [float(jnp.linalg.norm(g)) for g in gs]
+    res['series_vs_exact_relerr'] = float(jnp.linalg.norm(direct + sum(gs) - g_exact) / jnp.linalg.norm(g_exact))
+    # negative control: the same check must FAIL when one term is left out
+    res['series_without_last_term_relerr'] = float(jnp.linalg.norm(direct + sum(gs[:-1]) - g_exact) / jnp.linalg.norm(g_exact))
+    res['series_without_direct_relerr'] = float(jnp.linalg.norm(sum(gs) - g_exact) / jnp.linalg.norm(g_exact))
+    trunc = []
+    for K in range(0, 4):
+        def unrolled(th):
+            zz = jax.lax.stop_gradient(zf)
+            for _ in range(K + 1):
+                zz = G(zz, th)
+            return loss_from(zz, th)
+        gK = jax.grad(unrolled)(theta)
+        pred = direct + sum(gs[:K + 1])
+        trunc.append({'K': K, 'relerr_vs_g0..gK': float(jnp.linalg.norm(gK - pred) / jnp.linalg.norm(pred)),
+                      'cos_with_exact': float(jnp.vdot(gK, g_exact) / (jnp.linalg.norm(gK) * jnp.linalg.norm(g_exact))),
+                      'norm_ratio_to_exact': float(jnp.linalg.norm(gK) / jnp.linalg.norm(g_exact))})
+    res['truncated_gradient'] = trunc
+
+    # E4: verifying a drafted block of 6 positions (positions 4..9); prefix states exact
+    m, k = 4, 6
+    def verify(src, sweeps):
+        zref, lgref = solve(p, x[:m + k], src, m + k)                      # exact reference for this recurrence
+        z0 = jnp.zeros((m + k, D)).at[:m].set(zref[:m])                    # prefix exact, block states unknown
+        rows = []; zz = z0
+        for s in range(1, sweeps + 1):
+            znew, lg = sweep(p, x[:m + k], zz, src)
+            zz = zz.at[m:].set(znew[m:])
+            rows.append({'pass': s,
+                         'exact_logits': int((jnp.abs(lg[m:] - lgref[m:]).max(-1) < TOL).sum()),
+                         'argmax_matches': int((jnp.argmax(lg[m:], -1) == jnp.argmax(lgref[m:], -1)).sum())})
+        return rows
+    res['verify_B1'] = verify(jnp.array(src_from_cut(m + k, list(range(m + k)))), k)
+    res['verify_block'] = verify(jnp.array(src_from_cut(m + k, list(range(m + 1)))), 2)   # positions 4..9 = one block
+
+    # E2b: block-coarsened recurrence (B = 3): nilpotency index = number of blocks
+    startsB = list(range(0, n, 3)); srcB = jnp.array(src_from_cut(n, startsB))
+    xB = jnp.array(greedy_decode(p, prompt, n, startsB))
+    zB, _ = solve(p, xB, srcB, len(startsB))
+    zB_more, _ = solve(p, xB, srcB, len(startsB) + 3)
+    PhiB = lambda zf_: sweep(p, xB, zf_.reshape(n, D), srcB)[0].reshape(-1)
+    JB = np.array(jax.jacfwd(PhiB)(zB.reshape(-1))); pw = np.eye(n * D); nb = []
+    for kk in range(len(startsB) + 1):
+        nb.append(float(np.linalg.norm(pw, 2))); pw = pw @ JB
+    res['coarse_B3'] = {'blocks': len(startsB), 'fixed_point_residual': float(jnp.abs(zB_more - zB).max()), 'J_power_norms': nb}
+
+    # E5: variable-B draft-and-accept decoding is exact relative to the realized cut
+    BMAX, NTOT, q = 4, 28, 0.35
+    xs = list(prompt); starts = [0]; cycles = 0; single_pass_err = 0.0; acc_lens = []
+    pos = len(xs) - 1                                                      # anchor = last known token, starts a new block
+    if pos > 0: starts.append(pos)
+    zstate = None
+    while len(xs) < NTOT:
+        anchor = len(xs) - 1
+        if starts[-1] != anchor: starts.append(anchor)
+        kblk = min(BMAX, NTOT - anchor)                                    # block = anchor + (kblk-1) drafted tokens
+        # oracle continuation inside the block, then corrupt each drafted token with prob q
+        cand = list(xs)
+        for _ in range(kblk - 1):
+            nn = len(cand); nbk = len([s for s in starts if s < nn])
+            _, lg = solve(p, jnp.array(cand), jnp.array(src_from_cut(nn, starts)), nbk)
+            cand.append(int(jnp.argmax(lg[-1])))
+        draft = [(int(rng.integers(0, V)) if rng.random() < q else t) for t in cand[len(xs):]]
+        blk = jnp.array(xs + draft); nn = len(blk); src = jnp.array(src_from_cut(nn, starts))
+        # states of earlier blocks are exact (recomputed here for simplicity); ONE parallel pass over the new block
+        zprev, _ = solve(p, blk[:anchor], src[:anchor], len(starts) - 1) if anchor > 0 else (jnp.zeros((0, D)), None)
+        z0 = jnp.zeros((nn, D)).at[:anchor].set(zprev)
+        z1, lg1 = sweep(p, blk, z0, src); cycles += 1
+        pred = [int(t) for t in jnp.argmax(lg1[anchor:], -1)]              # target's own next tokens inside the block
+        j = 0
+        while j < len(draft) and draft[j] == pred[j]: j += 1
+        new = draft[:j] + [pred[j]]                                        # accepted drafts + the target's own token
+        zref, _ = solve(p, blk[:anchor + j + 1], src[:anchor + j + 1], len(starts))
+        single_pass_err = max(single_pass_err, float(jnp.abs(z1[anchor:anchor + j + 1] - zref[anchor:]).max()))
+        xs = (xs + new)[:NTOT]; acc_lens.append(j + 1)
+    cut = [s for s in starts if s < NTOT]
+    ref = greedy_decode(p, prompt, NTOT, cut)                              # plain token-by-token decoding, same cut
+    b1 = greedy_decode(p, prompt, NTOT, list(range(NTOT)))
+    res['variable_B'] = {'tokens': NTOT - len(prompt), 'target_passes': cycles, 'accepted_per_pass': acc_lens,
+                         'single_pass_state_err': single_pass_err, 'equals_sequential_same_cut': xs == ref,
+                         'hamming_vs_B1_decode': int(sum(a != b for a, b in zip(xs, b1)))}
+    return res
+
+
+if __name__ == '__main__':
+    seeds = [0, 1, 2]
+    allr = {s: run(s) for s in seeds}
+    json.dump(allr, open('structural.json', 'w'), indent=1)
+    for s, r in allr.items():
+        print(f'=== seed {s} ===')
+        print('fixed-point residual', r['fixed_point_residual'])
+        print('staircase exact  :', [x['exact_positions'] for x in r['staircase']])
+        print('  unchanged cert :', [x['unchanged_positions'] for x in r['staircase']])
+        print('  argmax matches :', [x['argmax_matches'] for x in r['staircase']])
+        print('  max err rest   :', ['%.1e' % x['max_err_rest'] for x in r['staircase']])
+        print('J upper(incl diag) max', r['J_upper_incl_diag_max'], '| min lower block', '%.2e' % r['J_lower_min_block'])
+        print('||J^k||, k=0..n  :', ['%.2g' % v for v in r['J_power_norms']])
+        print('Neumann vs inverse maxdiff', '%.1e' % r['neumann_vs_inverse_maxdiff'])
+        print('a_k              :', ['%.2g' % v for v in r['a_k']])
+        print('|g_k|            :', ['%.2g' % v for v in r['g_k_norms']])
+        print('series vs exact relerr', '%.3e' % r['series_vs_exact_relerr'], '| control without last term', '%.1e' % r['series_without_last_term_relerr'], '| without direct term', '%.1e' % r['series_without_direct_relerr'])
+        for t in r['truncated_gradient']: print('  K=%d relerr %.1e  cos(exact) %.3f  norm ratio %.3f' % (t['K'], t['relerr_vs_g0..gK'], t['cos_with_exact'], t['norm_ratio_to_exact']))
+        print('verify B=1  exact:', [x['exact_logits'] for x in r['verify_B1']], 'argmax:', [x['argmax_matches'] for x in r['verify_B1']])
+        print('verify block exact:', [x['exact_logits'] for x in r['verify_block']], 'argmax:', [x['argmax_matches'] for x in r['verify_block']])
+        print('coarse B=3:', r['coarse_B3']['blocks'], 'blocks; residual', r['coarse_B3']['fixed_point_residual'], '||J^k||', ['%.2g' % v for v in r['coarse_B3']['J_power_norms']])
+        print('variable B:', r['variable_B'])
