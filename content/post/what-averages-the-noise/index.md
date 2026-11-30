@@ -2,7 +2,7 @@
 title: "What Averages the Noise?"
 subtitle: "Language-model RL dropped the critic. Games kept it. Go added search. Self-training keeps what passes and imitates it. One number makes sense of all four: the signal-to-noise ratio of the gradient."
 og_subtitle: "Language-model RL dropped the critic. Games kept it. Go added search. Self-training keeps what passes and imitates it."
-summary: "Language-model RL dropped the critic, games kept it, Go added search, and self-training filters and imitates. One number makes sense of all four: the signal-to-noise ratio of the gradient. A batch divides the noise, nothing divides the bias, and what counts as a sample is the unit on which the weight is an independent draw."
+summary: "Language-model RL dropped the critic, games kept it, Go added search, and self-training filters and imitates. One number makes sense of all four: the signal-to-noise ratio of the gradient. A batch divides the noise, nothing divides the bias, and what counts as a sample is the unit on which the weight is a new, uncorrelated draw."
 authors:
   - admin
 tags:
@@ -37,7 +37,7 @@ sidebar:
 - **A response is one draw.** Under an outcome reward every token carries the same random number, at most one bit. Tokens add noise. Only independent responses average it.
 - **A token's signal is its own step**, the change it makes to the chance of passing. A baseline that sees the prefix removes the steps before it. A critic removes the steps after it, and pays in bias.
 - **The critic wins below a crossover batch *B*<sup>∗</sup>.** Long responses raise *B*<sup>∗</sup> only if the critic knows which tokens do not matter. Read this way, games kept the critic because their batches sit far below *B*<sup>∗</sup>.
-- **Go, and self-training loops in language models, leave the estimator.** They improve the policy by search or by filtering, then imitate. Search buys SNR with compute. Filtering buys it with stored data, which a policy gradient can reuse only inside a trust region. Both pay in bias.
+- **Go, and self-training loops in language models, change the target.** They improve the policy by search or by filtering, then imitate. Search replaces the estimator and buys SNR with compute. Filtering keeps the estimator's form and buys SNR with stored data, which a policy gradient can reuse only inside a trust region. Both pay in bias.
 {{% /callout %}}
 
 *The figures play on their own. Step through them with the arrows, or drag the sliders. Every number in Figures 1 to 3 and 6 is computed live from one running example.*
@@ -71,7 +71,7 @@ $$
 
 With the best step size, one update gains a share {{< math >}}$\mathrm{SNR}/(1+\mathrm{SNR})${{< /math >}} of what the exact gradient would.<sup><a href="#n1">a</a></sup> The **noise** term falls with the batch. The **bias** term does not. The outcome weight has no bias, so {{< math >}}$\mathrm{SNR}=B/\nu${{< /math >}}, where {{< math >}}$\nu=\mathrm{tr}\,\Sigma/\Vert G\Vert^2${{< /math >}} is the number of responses at which signal equals noise.<sup><a href="#ref-mccandlish">1</a></sup> Each filler token adds noise in proportion to {{< math >}}$\mathrm{Var}(R)${{< /math >}} and nothing to {{< math >}}$G${{< /math >}}, so {{< math >}}$\nu${{< /math >}} grows with length.
 
-**What counts as a sample is the unit on which the weight is an independent draw.**
+**What counts as a sample is the unit on which the weight is a new, uncorrelated draw.**
 
 | Unit | What it does to the noise |
 |---|---|
@@ -88,7 +88,7 @@ corr is the correlation between the gradient estimates of two responses to the s
 
 {{< livefig "watn-steps" `**Figure 2. The outcome as a sum of steps, and the steps each token is charged for.**` 620 `The outcome as a sum of steps, and the steps each token is charged for` >}}
 
-**The diagonal is how one bit is shared.** A pass/fail outcome carries at most one bit, and the chain rule divides it among the tokens: {{< math >}}$H(R)=\sum_t I(R;\,y_t\mid s_t)${{< /math >}}, with {{< math >}}$H${{< /math >}} the entropy of the outcome and {{< math >}}$I${{< /math >}} the mutual information between the outcome and token {{< math >}}$t${{< /math >}}, given its prefix. In the example that is 0.25 + 0.29 + 0.46 bits for the three forks and none for the nine filler tokens. In variance the same split is {{< math >}}$\mathrm{Var}(R)=\sum_t\mathbb E[\delta_t^2]${{< /math >}}. The outcome weight hands every token the whole bit, and only its own share is about it.
+**The diagonal is how one bit is shared.** A pass/fail outcome carries at most one bit. When the response decides the outcome, the chain rule divides that bit among the tokens: {{< math >}}$H(R)=\sum_t I(R;\,y_t\mid s_t)${{< /math >}}, with {{< math >}}$H${{< /math >}} the entropy of the outcome and {{< math >}}$I${{< /math >}} the mutual information between the outcome and token {{< math >}}$t${{< /math >}}, given its prefix. In the example that is 0.25 + 0.29 + 0.46 bits for the three forks and none for the nine filler tokens. In variance the same split is {{< math >}}$\mathrm{Var}(R)=\sum_t\mathbb E[\delta_t^2]${{< /math >}}. The outcome weight hands every token the whole bit, and only its own share is about it.
 
 Charging for the future adds exactly
 
@@ -156,13 +156,13 @@ $$
 
 with {{< math >}}$\kappa_a${{< /math >}} the gradient of move {{< math >}}$a${{< /math >}}'s logit. The update has the form of supervised learning; the improvement comes from the search that writes the labels. Every move appears and the game's result does not, because lookahead with a value network at the leaves has already averaged the future. The result still trains the value head, by regression, and reaches the policy only through search: memory again. What is left to sample is the positions. Lookahead also works on the bias: it ranks the moves, the thing a critic gets wrong, with hundreds of evaluations instead of one.
 
-The price is compute, 800 network evaluations per search,<sup><a href="#ref-az">7</a></sup> and a target that is a policy-improvement step, not {{< math >}}$\nabla_\theta J${{< /math >}}. In the figure policy gradient needs roughly 5,000 games, one evaluation each at this position, to match one search. Search pays in Go because the simulator is exact, the value network sees one game again and again, and every move is a fork.
+The price is compute, 800 network evaluations per search,<sup><a href="#ref-az">7</a></sup> and a target that is a policy-improvement step, not {{< math >}}$\nabla_\theta J${{< /math >}}. In the figure policy gradient needs roughly 5,000 games, one evaluation each at this position, to match the stand-in for one search. The count depends on the stand-in's temperature, and moves by a few times either way. Search pays in Go because the simulator is exact, the value network sees one game again and again, and every move is a fork.
 
 ## 7. Filter, then imitate
 
 **Language models run the same loop without a simulator: sample, keep what passes, imitate it.** What it buys shows when stored responses are reused.
 
-{{< livefig "watn-sft" `**Figure 6. Reusing stored responses as the policy drifts.** Each dot is a stored response, placed by the share of A among its filler tokens; the axis is rescaled at each length so that the store keeps its width. Today's policy is the old one with both logits shifted by the drift: at 0.2 a fork moves from 80% to 83% and a filler token from 50% to 55%. Overlap is one minus the total variation distance between the two response distributions. Noise multipliers are exact, against fresh responses from today's policy. This example is kind to the cut estimates, because no token's job depends on its prefix: at drift 0.2 their bias is 7% of |<i>G</i>| (per-token ratio) and 5% (score centering), along <i>G</i>, at every length. Filter, then imitate is compared with its own target, which is built from the store, so it sits at 1 by construction.` 510 `Reusing stored responses as the policy drifts` >}}
+{{< livefig "watn-sft" `**Figure 6. Reusing stored responses as the policy drifts.** Each dot is a stored response, placed by the share of A among its filler tokens; the axis is rescaled at each length so that the store keeps its width. Today's policy is the old one with both logits shifted by the drift: at 0.2 a fork moves from 80% to 83% and a filler token from 50% to 55%. Overlap is one minus the total variation distance between the two response distributions. Noise multipliers are exact, against fresh responses from today's policy. This example is kind to the cut estimates, because no token's job depends on its prefix: at drift 0.2 their bias is 7% of |<i>G</i>| (per-token ratio) and 5% (score centering), along <i>G</i>, at every length. It comes from the drift at the forks. The drift at the filler tokens, the one drawn here, adds none in this example. Filter, then imitate is compared with its own target, which is built from the store, so it sits at 1 by construction.` 510 `Reusing stored responses as the policy drifts` >}}
 
 The gap between the store and today's policy is the per-token divergence summed over the response, so it grows with length, and every policy-gradient use of the store pays it. The full ratio pays in noise. A per-token ratio, or score centering with no ratio,<sup><a href="#ref-sc">8</a></sup> pays in bias, and the bounds on that bias grow with the length of the response.<sup><a href="#ref-trm">9</a></sup> So asynchronous policy gradient lives inside a trust region: the longer the response, the less the policy may move before its data is stale.
 
@@ -170,8 +170,8 @@ The filter-and-imitate loop steps outside it. Write {{< math >}}$\mu${{< /math >
 
 {{< math >}}
 $$
-\hat g=\frac1N\sum_{i=1}^{N}f(y_i)\sum_t c_t(y_i),\qquad
-\mathbb E\,\hat g=Z\,\nabla_\theta\big[-\mathrm{KL}(q\,\Vert\,\pi_\theta)\big],\quad q(y)=\frac{\mu(y)\,f(y)}{Z},
+\hat g_B=\frac1B\sum_{i=1}^{B}f(y_i)\sum_t c_t(y_i),\qquad
+\mathbb E\,\hat g_B=Z\,\nabla_\theta\big[-\mathrm{KL}(q\,\Vert\,\pi_\theta)\big],\quad q(y)=\frac{\mu(y)\,f(y)}{Z},
 $$
 {{< /math >}}
 
@@ -193,7 +193,7 @@ with {{< math >}}$Z=\mathbb E_\mu[f]${{< /math >}}. The target {{< math >}}$q${{
 
 Verifier-based RL takes the first road because it can. Long-horizon agents remove the conditions one at a time: thousands of steps, each a decision, expensive trajectories, few tries per task. That is the regime of games, and the critic comes back with it. On a terminal-agent task Wei et al. report a critic at batch 128 on par with the critic-free method at batch 512, at about a quarter of the estimated GPU-hours.<sup><a href="#ref-wei">3</a></sup>
 
-**So what averages the noise?** Independent draws of the weight: responses under an outcome reward, steps once a critic supplies them, evaluations inside a search, stored responses in a filter-and-imitate loop. Each comes at its own price.
+**So what averages the noise?** Uncorrelated draws of the weight: responses under an outcome reward, steps once a critic supplies them, evaluations inside a search, stored responses in a filter-and-imitate loop. Each comes at its own price.
 
 ## What this rests on
 

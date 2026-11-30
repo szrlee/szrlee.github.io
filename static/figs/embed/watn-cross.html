@@ -496,7 +496,7 @@ figs.steps = {
       // right panel
       if (N) f.blk(-520, 312);
       const rx = 536;
-      T(ctx, 'n = ' + n.toLocaleString('en-US'), rx, 236, { size: 26, color: C.ink, w: 600 });
+      T(ctx, 'B = ' + n.toLocaleString('en-US'), rx, 236, { size: 26, color: C.ink, w: 600 });
       T(ctx, n === 1 ? 'one response' : 'responses averaged', rx, 256, { size: 12.5 });
       f.lab(s.past > 0.5 ? 'm_out' : s.lam > 0.995 ? 'm_base' : s.lam < 0.005 ? 'm_loc' : 'm_gae', rx, 300);
       const nu = F2.nu(s.past > 0.5 ? 1 : 0, s.lam); f.lab('nu', rx, 346);
@@ -797,7 +797,7 @@ figs.sft = {
     // what is left uncorrected when the product is cut
     if (s.cT > 0.02 && s.d > 0) { ctx.globalAlpha = s.cT; let top = 0.4 * g.hk; for (let i = 0; i < 64; i++) top = Math.max(top, s.bh[i] + s.br[i]); const ya = g.yb - top - 12, mid = clamp((g.X0 + xT) / 2, g.ax + 62, g.x1 - 62);
       if (xT - g.X0 > 26) arrow(ctx, g.X0, ya, xT - 2, ya, C.ink, 1.6);
-      T(ctx, 'left uncorrected: bias', mid, ya - 8, { size: 12, color: C.ink, w: 600, align: 'center' }); ctx.globalAlpha = 1; }
+      T(ctx, 'gap left uncorrected', mid, ya - 8, { size: 12, color: C.ink, w: 600, align: 'center' }); ctx.globalAlpha = 1; }
     // readouts
     { const y = g.yb + (N ? 74 : 72), ov = Math.round(gp.overlap * 100) + '%'; T(ctx, ov, g.ax, y, { size: 22, color: C.ink, w: 600 }); const w1 = ctx.measureText(ov).width + 8; T(ctx, 'overlap with today’s policy', g.ax + w1, y, { size: 12.5 });
       const bx = N ? g.ax : g.ax + 252, by = N ? y + 28 : y;
