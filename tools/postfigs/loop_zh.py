@@ -79,7 +79,9 @@ def main():
 </nav>
 <article lang="zh-Hans" data-lang="zh">''' % EN)
     page = cut(page, '<article lang="en" data-lang="en">', '<footer>')
-    page = once(page, '<footer>2026-11 · v13</footer>',
+    footer = re.findall(r'<footer>2026-\d\d · v\d+</footer>', page)
+    assert len(footer) == 1, footer
+    page = once(page, footer[0],
                 '<footer><a href="/">Yingru Li</a> · %s · <a href="%s" lang="en" hreflang="en">English version</a></footer>' % (DATE, EN))
 
     # The experiment files are the ones in the English post's bundle (the ledger is served there as ledger.md.txt).
