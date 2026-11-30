@@ -31,6 +31,8 @@ sidebar:
   toc: true
 ---
 
+中文版：[挪一条边，loop 就能变成求解器](/post/loop-fixed-point/zh/)
+
 {{% callout note %}}
 1. If the fed-back state lands on the **same position** (the classic loop), the equation is implicit and every token takes $R$ traversals. If it lands on a **later position** (the full-bandwidth transformer, MoLT-KV), the equation is explicit.
 2. An explicit equation can be solved exactly in one traversal, so decoding goes back to one traversal per token and loops survive only where parallelism is needed (training, prompt prefill), as iterations of a solver. The price is a different function class: depth per token is traded for depth that accumulates along the sequence.
