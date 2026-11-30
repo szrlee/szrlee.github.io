@@ -910,6 +910,12 @@ body.dark details > mjx-container[display="true"] { border-left-color: rgba(255,
 body.dark .mjx-ps { color: #E8956A; }
 body.dark .mjx-pt { color: #8FB4FF; }
 
+// Noise and bias terms in "What Averages the Noise?": the orange and blue of its figures (tools/postfigs/watn.py).
+.mjx-noise { color: #C2410C; }
+.mjx-sig { color: #1D4ED8; }
+body.dark .mjx-noise { color: #E8956A; }
+body.dark .mjx-sig { color: #8FB4FF; }
+
 // ---------- Step-through figures (assets/js/stepfig.js) ----------
 // The panel stays light in both themes, like an image.
 

@@ -65,7 +65,7 @@ function postCards(only) {
   return posts.filter((p) => !only.length || only.includes(p.slug)).map(({slug, fm}) => {
     const series = (fm.series || [])[0];
     let title = fm.title || slug;
-    let sub = fm.subtitle || '';
+    let sub = fm.og_subtitle || fm.subtitle || '';   // og_subtitle: a shorter line for the card, when the subtitle runs past two lines
     let kicker = monthYear(fm.date);
     if (series) {
       kicker = fm.series_order ? `${series} · Part ${fm.series_order} of ${count[series]}` : series;
