@@ -35,7 +35,7 @@ sidebar:
 {{% callout note %}}
 - **One number measures how far an update gets:** SNR(*B*) = ‖*G*‖² / (‖*b*‖² + tr Σ / *B*), with *G* the true gradient, *b* the estimate's bias, Σ its covariance and *B* the batch. A batch divides the noise. Nothing divides the bias.
 - **A response is one draw.** Under an outcome reward every token carries the same random number, at most one bit. Tokens add noise. Only independent responses average it.
-- **A token's signal is its own step**, the change it makes to the chance of passing. A baseline removes the steps before it. A critic removes the steps after it, and pays in bias.
+- **A token's signal is its own step**, the change it makes to the chance of passing. A baseline that sees the prefix removes the steps before it. A critic removes the steps after it, and pays in bias.
 - **The critic wins below a crossover batch *B*<sup>∗</sup>.** Long responses raise *B*<sup>∗</sup> only if the critic knows which tokens do not matter. Read this way, games kept the critic because their batches sit far below *B*<sup>∗</sup>.
 - **Go, and self-training loops in language models, leave the estimator.** They improve the policy by search or by filtering, then imitate. Search buys SNR with compute. Filtering buys it with stored data, which a policy gradient can reuse only inside a trust region. Both pay in bias.
 {{% /callout %}}
@@ -50,7 +50,7 @@ sidebar:
 
 Every policy-gradient estimate has one form: the score of each token, {{< math >}}$c_t=\nabla_\theta\log\pi_\theta(y_t\mid s_t)${{< /math >}}, times a weight {{< math >}}$w_t${{< /math >}}, summed over the response. The usual weight is the outcome, {{< math >}}$w_t=R-\mathbb E[R]${{< /math >}}.
 
-{{< livefig "watn-draw" `**Figure 1. One response is one draw.**` 480 `One response is one draw` >}}
+{{< livefig "watn-draw" `**Figure 1. A batch of responses, and where its gradient estimate lands.**` 480 `A batch of responses, and where its gradient estimate lands` >}}
 
 The picture is the definition: the arrow's length squared over the circle's radius squared.
 
@@ -86,11 +86,11 @@ corr is the correlation between the gradient estimates of two responses to the s
 
 **The outcome is built in steps, and a token's own step is the only one that carries its signal.** Write {{< math >}}$V(s_t)=\mathbb E[R\mid s_t]${{< /math >}} for the value of a prefix and {{< math >}}$\delta_t=V(s_{t+1})-V(s_t)${{< /math >}} for the step token {{< math >}}$t${{< /math >}} causes.
 
-{{< livefig "watn-steps" `**Figure 2. Signal sits on the diagonal.**` 600 `Signal sits on the diagonal` >}}
+{{< livefig "watn-steps" `**Figure 2. The outcome as a sum of steps, and the steps each token is charged for.**` 620 `The outcome as a sum of steps, and the steps each token is charged for` >}}
 
 **The diagonal is how one bit is shared.** A pass/fail outcome carries at most one bit, and the chain rule divides it among the tokens: {{< math >}}$H(R)=\sum_t I(R;\,y_t\mid s_t)${{< /math >}}, with {{< math >}}$H${{< /math >}} the entropy of the outcome and {{< math >}}$I${{< /math >}} the mutual information between the outcome and token {{< math >}}$t${{< /math >}}, given its prefix. In the example that is 0.25 + 0.29 + 0.46 bits for the three forks and none for the nine filler tokens. In variance the same split is {{< math >}}$\mathrm{Var}(R)=\sum_t\mathbb E[\delta_t^2]${{< /math >}}. The outcome weight hands every token the whole bit, and only its own share is about it.
 
-Token by token, charging for the future adds exactly
+Charging for the future adds exactly
 
 {{< math >}}
 $$
@@ -98,13 +98,13 @@ $$
 $$
 {{< /math >}}
 
-to the variance, on any task and under any baseline that sees only the prefix. With local credit, {{< math >}}$w_t=\delta_t${{< /math >}}, the step becomes the unit that averages the noise and filler tokens cost nothing: in the example {{< math >}}$\nu${{< /math >}} falls from 6.2 responses to 0.56.
+to the summed per-token variances, on any task and under any baseline that sees only the prefix. With local credit, {{< math >}}$w_t=\delta_t${{< /math >}}, the step becomes the unit that averages the noise and filler tokens cost nothing: in the example {{< math >}}$\nu${{< /math >}} falls from 6.2 responses to 3.7 with the baseline {{< math >}}$V(s_t)${{< /math >}}, and to 0.56 with local credit.
 
 ## 3. A critic trades noise for bias
 
 **A learned critic is wrong somewhere, and its error is a bias that no batch divides.**
 
-{{< livefig "watn-cross" `**Figure 3. The crossover batch.**` 500 `The crossover batch` >}}
+{{< livefig "watn-cross" `**Figure 3. The outcome weight against a critic, as the batch grows.**` 500 `The outcome weight against a critic, as the batch grows` >}}
 
 {{< math >}}
 $$
@@ -112,19 +112,19 @@ B^\ast=\frac{\class{mjx-noise}{\mathrm{tr}\,\Sigma_{\text{outcome}}-\mathrm{tr}\
 $$
 {{< /math >}}
 
-The crossover is the variance the critic saves over its squared bias. With local credit only errors that *rank next tokens wrongly* count: an error shared by all next tokens is a baseline. A critic need not be learned. A check of partial work that returns its true value, a process reward, is a critic without the bias, and a judge that is off brings the bias back.
+The crossover is the variance the critic saves over its squared bias, when the bias is orthogonal to {{< math >}}$G${{< /math >}}. With local credit only errors that *rank next tokens wrongly* count: an error shared by all next tokens is a baseline. A critic need not be learned. A check of partial work that returns its true value, a process reward, is a critic without the bias, and a judge that is off brings the bias back.
 
-The same crossover shows in the more than 1,200 runs of Wei et al.: a critic generally leads at small batch, and the lead shrinks or reverses at large batch.<sup><a href="#ref-wei">3</a></sup> In my synthetic training runs it came 2 to 35 times earlier than {{< math >}}$B^\ast${{< /math >}} in seven cases of eight, and could not be resolved in the eighth. Read {{< math >}}$B^\ast${{< /math >}} as a rough upper bound.
+The same crossover shows in the more than 1,200 runs of Wei et al.: a critic generally leads at small batch, and the lead shrinks or reverses at large batch.<sup><a href="#ref-wei">3</a></sup> In my synthetic training runs the crossover came at a batch 2 to 35 times smaller than {{< math >}}$B^\ast${{< /math >}} in seven cases of eight, and could not be resolved in the eighth. Read {{< math >}}$B^\ast${{< /math >}} as a rough upper bound.
 
 In a real run three measurements give it: each estimator's noise scale {{< math >}}$\nu=\mathrm{tr}\,\Sigma/\Vert\mathbb E\,\hat g\Vert^2${{< /math >}} and the angle {{< math >}}$\alpha${{< /math >}} between their mean gradients. Then {{< math >}}$B^\ast=(\nu_{\text{outcome}}\cos^2\alpha-\nu_{\text{critic}})/\sin^2\alpha${{< /math >}}.
 
 ## 4. Long responses need a critic that knows what does not matter
 
-**Every extra token adds noise to the outcome weight. It adds bias to the critic too, unless the critic knows the token is harmless.**
+**Every extra token the policy is unsure about adds noise to the outcome weight. It adds bias to the critic too, unless the critic knows the token is harmless.**
 
-{{< livefig "watn-len" `**Figure 4. The crossover batch against response length.** <i>r</i> is the critic's ranking error at a filler token, relative to a fork. Exact one-step computation from the note: 16 forks that do not interact, padded with filler; the ranking error at a fork is 0.2 standard deviations of the fork's values.` 435 `The crossover batch against response length` >}}
+{{< livefig "watn-len" `**Figure 4. The crossover batch against response length, for four critics.** <i>r</i> is the critic's ranking error at a filler token, relative to a fork. Exact one-step computation from the note: 16 forks that do not interact, padded with filler; the ranking error at a fork is 0.2 standard deviations of the fork's values, and errors at different tokens are independent.` 435 `The crossover batch against response length, for four critics` >}}
 
-On a filler token the outcome weight pays noise in proportion to {{< math >}}$\mathrm{Var}(R)${{< /math >}}, and a critic that misranks its next tokens by {{< math >}}$\sigma_e${{< /math >}} pays squared bias in proportion to {{< math >}}$\sigma_e^2${{< /math >}}. If {{< math >}}$\sigma_e>0${{< /math >}}, long responses have
+On a filler token the outcome weight pays noise in proportion to {{< math >}}$\mathrm{Var}(R)${{< /math >}}, and a critic that misranks its next tokens by {{< math >}}$\sigma_e${{< /math >}} pays squared bias in proportion to {{< math >}}$\sigma_e^2${{< /math >}}. If {{< math >}}$\sigma_e>0${{< /math >}} and the errors at different tokens are independent, long responses have
 
 {{< math >}}
 $$
@@ -132,19 +132,19 @@ B^\ast\ \longrightarrow\ m\,\frac{\mathrm{Var}(R)}{\sigma_e^2},
 $$
 {{< /math >}}
 
-whatever the length, with {{< math >}}$m${{< /math >}} about the number of likely next tokens.
+whatever the length, with {{< math >}}$m${{< /math >}} about the number of likely next tokens. When the same error repeats at tokens that share weights, the bias adds up instead and {{< math >}}$B^\ast${{< /math >}} falls with length. The critic of Figure 3 is of that kind: at an error of 0.05 its {{< math >}}$B^\ast${{< /math >}} is 53.5 at 12 tokens and 4.4 at 96.
 
 ## 5. Why games kept the critic
 
 **In games and robotics {{< math >}}$B${{< /math >}} was far below {{< math >}}$B^\ast${{< /math >}}.** Every action is a decision, horizons run to thousands of steps and a batch holds few independent episodes, so the noise term is huge. One environment seen again and again makes the critic accurate, so the bias term is small. The critic also did two jobs that have nothing to do with noise: closing episodes too long to finish, and reusing off-policy data. Language-model RL with a verifier is the opposite on each count: a few forks, {{< math >}}$\mathrm{Var}(R)\le\tfrac14${{< /math >}}, thousands of cheap responses, and every prompt a new task for the critic.
 
-**A critic adds no information.** Each response still brings at most one bit. {{< math >}}$V(s)${{< /math >}} is memory, a summary of earlier outcomes: it removes noise with bits already paid for, and what it remembers wrongly is the bias. With enough parallel episodes the critic can go even in robotics: evolution strategies trained a humanoid from whole-episode returns alone on 1,440 workers.<sup><a href="#ref-es">4</a></sup>
+**A learned critic adds no information.** Each response still brings at most one bit. {{< math >}}$V(s)${{< /math >}} is memory, a summary of earlier outcomes: it removes noise with bits already paid for, and what it remembers wrongly is the bias. With enough parallel episodes the critic can go even in robotics: evolution strategies trained a simulated humanoid from whole-episode returns alone on 1,440 workers.<sup><a href="#ref-es">4</a></sup>
 
 ## 6. Go: search replaces the estimator
 
 **AlphaZero's policy never passes through {{< math >}}$\hat g=\sum_t w_t\,c_t${{< /math >}}.**
 
-{{< livefig "watn-go" `**Figure 5. One Go position.** Ticks: the true gradient. Bars are scaled to unit length. Band: middle half of 2,000 simulated runs. The search target here is a softmax of the moves' true values at temperature 0.03, a stand-in for AlphaZero's visit counts.` 500 `One Go position` >}}
+{{< livefig "watn-go" `**Figure 5. One Go position: policy gradient from finished games against one search.** Ticks: the true gradient. Bars are scaled to unit length. Band: middle half of 2,000 simulated runs. The search target here is a softmax of the moves' expected results (win +1, loss −1) at temperature 0.03, a stand-in for AlphaZero's visit counts.` 500 `One Go position: policy gradient from finished games against one search` >}}
 
 From one game at a position {{< math >}}$s${{< /math >}}, policy gradient gets {{< math >}}$z\,c_a${{< /math >}}: the score of the one move {{< math >}}$a${{< /math >}} it played, times one result {{< math >}}$z=\pm1${{< /math >}}. Its SNR is at most about {{< math >}}$\mathrm{Var}_a\,Q(s,a)\big/\mathrm{Var}(z)${{< /math >}}, the spread of the moves' values over the spread of the result. The first AlphaGo improved its policy network this way, by policy gradient on the results of self-play games.<sup><a href="#ref-alphago">5</a></sup> AlphaGo Zero and AlphaZero dropped that step.<sup><a href="#ref-agz">6</a>,<a href="#ref-az">7</a></sup> They train the policy toward the output of search:
 
@@ -162,11 +162,11 @@ The price is compute, 800 network evaluations per search,<sup><a href="#ref-az">
 
 **Language models run the same loop without a simulator: sample, keep what passes, imitate it.** What it buys shows when stored responses are reused.
 
-{{< livefig "watn-sft" `**Figure 6. Stored responses against today's policy.** Each dot is a stored response, placed by the share of A among its filler tokens; the axis is rescaled at each length so that the store keeps its width. Today's policy is the old one with both logits shifted by the drift: at 0.2 a fork moves from 80% to 83% and a filler token from 50% to 55%. Overlap is one minus the total variation distance between the two response distributions. Noise multipliers are exact, against fresh responses from today's policy. This example is kind to the cut estimates, because no token's job depends on its prefix: at drift 0.2 their bias is 7% of |<i>G</i>| (per-token ratio) and 5% (score centering), along <i>G</i>, at every length. Filter, then imitate has no ratio, so it sits at 1 by construction.` 510 `Stored responses against today's policy` >}}
+{{< livefig "watn-sft" `**Figure 6. Reusing stored responses as the policy drifts.** Each dot is a stored response, placed by the share of A among its filler tokens; the axis is rescaled at each length so that the store keeps its width. Today's policy is the old one with both logits shifted by the drift: at 0.2 a fork moves from 80% to 83% and a filler token from 50% to 55%. Overlap is one minus the total variation distance between the two response distributions. Noise multipliers are exact, against fresh responses from today's policy. This example is kind to the cut estimates, because no token's job depends on its prefix: at drift 0.2 their bias is 7% of |<i>G</i>| (per-token ratio) and 5% (score centering), along <i>G</i>, at every length. Filter, then imitate is compared with its own target, which is built from the store, so it sits at 1 by construction.` 510 `Reusing stored responses as the policy drifts` >}}
 
 The gap between the store and today's policy is the per-token divergence summed over the response, so it grows with length, and every policy-gradient use of the store pays it. The full ratio pays in noise. A per-token ratio, or score centering with no ratio,<sup><a href="#ref-sc">8</a></sup> pays in bias, and the bounds on that bias grow with the length of the response.<sup><a href="#ref-trm">9</a></sup> So asynchronous policy gradient lives inside a trust region: the longer the response, the less the policy may move before its data is stale.
 
-Filter, then imitate steps outside it. Write {{< math >}}$\mu${{< /math >}} for the policy that wrote the stored responses and {{< math >}}$f(y)\ge0${{< /math >}} for the filter, 1 for a response that is kept. Imitating the kept responses follows
+The filter-and-imitate loop steps outside it. Write {{< math >}}$\mu${{< /math >}} for the policy that wrote the stored responses and {{< math >}}$f(y)\ge0${{< /math >}} for the filter, 1 for a response that is kept. Imitating the kept responses follows
 
 {{< math >}}
 $$
@@ -197,7 +197,7 @@ Verifier-based RL takes the first road because it can. Long-horizon agents remov
 
 ## What this rests on
 
-Figures 1 to 3, 5 and 6 are exact computations and live simulations of toy models. Figure 4 is an exact one-step computation on a synthetic task whose forks do not interact. No language model is trained. {{< math >}}$\Phi${{< /math >}} is the gap in the summed per-token variances; when tokens share weights the total can differ, in the example by 0.30 against {{< math >}}$\Phi=0.35${{< /math >}}. {{< math >}}$B^\ast${{< /math >}} is a one-step quantity, and in training the crossover mostly came earlier. Sections 5 to 7 read games, Go and self-training through these formulas; they are interpretations, not measurements. Proofs and simulations are in the note.<sup><a href="#ref-note">12</a></sup>
+Figures 1 to 3, 5 and 6 are exact computations and live simulations of toy models. Figure 4 is an exact one-step computation on a synthetic task whose forks do not interact. No language model is trained. {{< math >}}$\Phi${{< /math >}} is the gap in the summed per-token variances; when tokens share weights the total gap can differ: in the example it is 0.30 against {{< math >}}$\Phi=0.35${{< /math >}}. {{< math >}}$B^\ast${{< /math >}} is a one-step quantity, and in training the crossover mostly came at a smaller batch. Sections 5 to 7 read games, Go and self-training through these formulas; they are interpretations, not measurements. Proofs and simulations are in the note.<sup><a href="#ref-note">12</a></sup>
 
 <span id="n1"></span><sup>a</sup> On a quadratic model of {{< math >}}$J${{< /math >}} with the same curvature in every direction, and for a bias orthogonal to {{< math >}}$G${{< /math >}}; a bias along {{< math >}}$G${{< /math >}} only rescales the step. The model charges for error in every direction, as shared weights and capped updates do. In the example the two directions are separate only so that they can be drawn.
 

@@ -31,12 +31,12 @@ FONTS = ('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?'
 
 # name of the embed page, the fragment it frames, and the page title
 FIGS = [
-    ('watn-draw', 'fig1-draw.html', 'One response is one draw'),
-    ('watn-steps', 'fig2-steps.html', 'Signal sits on the diagonal'),
-    ('watn-cross', 'fig3-cross.html', 'A critic trades noise for bias: the crossover batch'),
-    ('watn-len', 'fig4-len.html', 'The crossover batch against response length'),
-    ('watn-go', 'fig5-go.html', 'One Go position: policy gradient and search'),
-    ('watn-sft', 'fig6-sft.html', "Stored responses against today's policy"),
+    ('watn-draw', 'fig1-draw.html', 'A batch of responses, and where its gradient estimate lands'),
+    ('watn-steps', 'fig2-steps.html', 'The outcome as a sum of steps, and the steps each token is charged for'),
+    ('watn-cross', 'fig3-cross.html', 'The outcome weight against a critic, as the batch grows'),
+    ('watn-len', 'fig4-len.html', 'The crossover batch against response length, for four critics'),
+    ('watn-go', 'fig5-go.html', 'One Go position: policy gradient from finished games against one search'),
+    ('watn-sft', 'fig6-sft.html', 'Reusing stored responses as the policy drifts'),
 ]
 
 # The site's figure palette on the article's tokens. --card is the colour of the livefig frame, so the
