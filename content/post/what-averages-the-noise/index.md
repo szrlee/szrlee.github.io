@@ -214,4 +214,4 @@ Figures 1 to 3, 5 and 6 are exact computations and live simulations of toy model
 9. <span id="ref-trm"></span>Y. Li, J. Liu, et al. [Trust Region Masking for Long-Horizon LLM Reinforcement Learning](https://arxiv.org/abs/2512.23075). ICML 2026.
 10. <span id="ref-rwr"></span>J. Peters, S. Schaal. Reinforcement Learning by Reward-Weighted Regression for Operational Space Control. ICML 2007.
 11. <span id="ref-rest"></span>C. Gulcehre, et al. [Reinforced Self-Training (ReST) for Language Modeling](https://arxiv.org/abs/2308.08998). arXiv, 2023.
-12. <span id="ref-note"></span>Y. Li. A Note on Scaling Policy Gradient Methods: Tokens, Responses, and Forks. 2026.
+12. <span id="ref-note"></span>Y. Li. [A Note on Scaling Policy Gradient Methods: Tokens, Responses, and Forks](/uploads/paper/scaling_policy_gradient_note.pdf). 2026.
